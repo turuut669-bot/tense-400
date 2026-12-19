@@ -46,27 +46,30 @@ function drawA(){let h='';DATA.forEach((sec,si)=>{h+=`<h3>${sec.n} (${sec.s.leng
 function tapA(id,ti){St.a[id]=St.a[id]||{};const cur0=St.a[id][ti]||'';St.a[id][ti]=(cur===cur0||cur==='0')?'':cur;if(cur==='0')St.a[id][ti]='';save();drawA()}
 function grade(sec,li,userMap,tense){const toks=parse(sec.s[li]);let ok=0,tot=0,bad=[];toks.forEach((t,i)=>{const want=TAGS[t.g]||'';const got=userMap[i]||'';if(want)tot++;if(got===want&&want){ok++}else if(got&&got!==want){bad.push(i)}else if(want&&!got){bad.push(i)}});const tenseOk=tense===undefined?true:tense===sec.k;return{ok,tot,bad,tenseOk,toks}}
 const sec=k=>DATA.find(s=>s.k===k);
-function startTest(){
- if(!T||T.done){T=newTest();}
- draw();
-}
-function newTest(){let pool=[];DATA.forEach(s=>{const idx=[...s.s.keys()];for(let i=idx.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}idx.slice(0,10).forEach(li=>pool.push({k:s.k,li}))});for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}return{q:pool,i:0,ans:{},tense:{},done:false,id:Date.now()}}
-function draw(){
- if(view==='T'){drawT()}
-}
-function drawT(){if(!T)return;const q=T.q[T.i];if(!q){main.innerHTML='';return}const s=sec(q.k);const u=T.ans[T.i]||{};const tense=T.tense[T.i];const checked=T.ch&&T.ch[T.i];
- let h=`<div class="row"><span class="score">${T.i+1} / ${T.q.length}</span><small>Цагаа сонгоод, үгнүүдийг будна</small></div>`;
- h+=`<div class="card"><div class="tense">${DATA.map(x=>`<button class="${checked?(x.k===q.k?'ok':(tense===x.k?'no':'')):(tense===x.k?'on':'')}" onclick="setT('${x.k}')">${x.n}</button>`).join('')}</div></div>`;
- const g=grade(s,q.li,u,tense);
- h+=`<div class="card"><div class="s">${parse(s.s[q.li]).map((t,ti)=>{let c=u[ti]||'';if(checked&&g.bad.includes(ti)&&!c)c='miss';const bad=checked&&g.bad.includes(ti)?' bad':'';return`<span class="w ${c}${bad}" onclick="tapT(${ti})">${esc(t.w)}</span>${t.p.replace(/[.,!?]/g,'')} `}).join('')}</div>`;
- if(checked){h+=`<div class="ans">Зөв цаг: <b>${s.n}</b>${tense===q.k?' ✓':' ✗'} · Будалт: ${g.ok}/${g.tot}</div><div class="ans">Зөв хариулт: ${parse(s.s[q.li]).map((t,ti)=>{const w=TAGS[t.g];return w?`<span class="w ${w}">${esc(t.w)}</span>`:''}).join(' ')}</div>`}
- h+=`</div><div class="row"><button onclick="checkT()">Шалгах</button><button onclick="nextT()">Дараагийн асуулт →</button><button onclick="newT()">Шинэ тест</button></div>`;
+function newTest(){let pool=[];DATA.forEach(s=>{const idx=[...s.s.keys()];for(let i=idx.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}idx.slice(0,10).forEach(li=>pool.push({k:s.k,li}))});for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}return{qs:pool,ans:{},tense:{},res:{},done:false}}
+function getT(){if(!St.tt){St.tt=newTest();save()}return St.tt}
+let selT=null;
+function startTest(){getT();drawT()}
+function draw(){if(view==='T')drawT()}
+function drawT(){
+ const TT=getT();const n=TT.qs.length;let ok=0,tot=0,tc=0;
+ if(TT.done){Object.values(TT.res).forEach(r=>{ok+=r.ok;tot+=r.tot;if(r.t)tc++})}
+ let h=`<div class="row"><span class="score">${TT.done?`Будалт ${ok}/${tot} · Цаг ${tc}/${n}`:`${Object.keys(TT.tense).length}/${n} цаг өгсөн`}</span></div>`;
+ h+=`<div class="card"><small>${TT.done?'Тест дууссан. Дахин өөрчлөх боломжгүй.':'Цагаа сонгоод өгүүлбэр дээр дарах эсвэл чирж тавь. Үгийг будна. Бүгдийг дуусгаад "Шалгах" дар.'}</small><div class="tense">${DATA.map(x=>`<button draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${x.k}')" class="${selT===x.k?'on':''}" onclick="selT='${x.k}';drawT()">${x.n}</button>`).join('')}</div></div>`;
+ TT.qs.forEach((q,i)=>{
+  const s=sec(q.k);const u=TT.ans[i]||{};const tense=TT.tense[i];const r=TT.res[i];const g=grade(s,q.li,u,tense);
+  h+=`<div class="card" ondragover="event.preventDefault()" ondrop="event.preventDefault();dropT(${i},event.dataTransfer.getData('text/plain'))" onclick="cardT(${i})"><div class="row"><b>${i+1}.</b><small>Цаг: ${tense?sec(tense).n:'—'}</small></div>`;
+  h+=`<div class="s">${parse(s.s[q.li]).map((t,ti)=>{let c=u[ti]||'';if(TT.done&&g.bad.includes(ti)&&!c)c='miss';const bad=TT.done&&g.bad.includes(ti)?' bad':'';return`<span class="w ${c}${bad}" onclick="event.stopPropagation();tapT(${i},${ti})">${esc(t.w)}</span>${esc(t.p)} `}).join('')}</div>`;
+  if(TT.done){h+=`<div class="ans">Зөв цаг: <b>${s.n}</b>${tense===q.k?' ✓':' ✗'} · Будалт: ${r.ok}/${r.tot}</div><div class="ans">Зөв хариулт: ${parse(s.s[q.li]).map((t)=>{const w=TAGS[t.g];return w?`<span class="w ${w}">${esc(t.w)}</span>`:''}).join(' ')}</div>`}
+  h+='</div>';
+ });
+ h+=`<div class="row">${TT.done?'':'<button onclick="checkAll()">Шалгах</button>'}</div>`;
  main.innerHTML=h}
-function setT(k){if(T.ch&&T.ch[T.i])return;T.tense[T.i]=k;drawT()}
-function tapT(ti){if(T.ch&&T.ch[T.i])return;T.ans[T.i]=T.ans[T.i]||{};const c=T.ans[T.i][ti]||'';T.ans[T.i][ti]=(cur===c||cur==='0')?'':cur;drawT()}
-function checkT(){T.ch=T.ch||{};T.ch[T.i]=true;const q=T.q[T.i];const g=grade(sec(q.k),q.li,T.ans[T.i]||{},T.tense[T.i]);T.res=T.res||{};T.res[T.i]={ok:g.ok,tot:g.tot,t:T.tense[T.i]===q.k,bad:g.bad.length};St.t.push({at:Date.now(),k:q.k,t:T.tense[T.i]===q.k,ok:g.ok,tot:g.tot});save();drawT()}
-function nextT(){T.i++;if(T.i>=T.q.length){T.done=true;T.i=T.q.length-1;let s=0,m=0;Object.keys(T.res||{}).forEach(k=>{s+=T.res[k].ok;m+=T.res[k].tot});main.innerHTML=`<div class="card"><div class="score">Тест дууслаа</div><p>Будалт: ${s}/${m}</p><button onclick="newT()">Шинэ тест</button></div>`;return}drawT()}
-function newT(){T=newTest();drawT()}
-function drawR(){const a=St.t;const n=a.length;const tc=a.filter(x=>x.t).length;let g=0,m=0;a.forEach(x=>{g+=x.ok;m+=x.tot});main.innerHTML=`<div class="card"><div class="score">${n?Math.round(tc/n*100):0}% цаг таньсан</div><p>Нийт тест: ${n} · Цаг зөв: ${tc} · Будалт: ${m?Math.round(g/m*100):0}%</p><button onclick="if(confirm('Үр дүнг устгах уу?')){St.t=[];save();drawR()}">Үр дүн цэвэрлэх</button></div>`}
+function dropT(i,k){if(!k||!DATA.find(x=>x.k===k))return;setT(i,k)}
+function cardT(i){if(selT)setT(i,selT)}
+function setT(i,k){const TT=getT();if(TT.done)return;TT.tense[i]=k;save();drawT()}
+function tapT(i,ti){const TT=getT();if(TT.done)return;TT.ans[i]=TT.ans[i]||{};const c=TT.ans[i][ti]||'';TT.ans[i][ti]=(cur===c||cur==='0')?'':cur;save();drawT()}
+function checkAll(){const TT=getT();if(TT.done)return;TT.qs.forEach((q,i)=>{const g=grade(sec(q.k),q.li,TT.ans[i]||{},TT.tense[i]);const t=TT.tense[i]===q.k;TT.res[i]={ok:g.ok,tot:g.tot,t};St.t.push({at:Date.now(),k:q.k,t,ok:g.ok,tot:g.tot})});TT.done=true;save();drawT()}
+function drawR(){const a=St.t;const n=a.length;const tc=a.filter(x=>x.t).length;let g=0,m=0;a.forEach(x=>{g+=x.ok;m+=x.tot});main.innerHTML=`<div class="card"><div class="score">${n?Math.round(tc/n*100):0}% цаг таньсан</div><p>Нийт тест: ${n} · Цаг зөв: ${tc} · Будалт: ${m?Math.round(g/m*100):0}%</p><button onclick="if(confirm('Үр дүнг устгах уу? Шинэ тест үүснэ.')){St.t=[];St.tt=null;save();drawR()}">Үр дүн цэвэрлэх</button></div>`}
 pal();go('A');
 </script></body></html>
